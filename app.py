@@ -8,12 +8,17 @@ app.secret_key = 'your_secret_key_here'
 # Initialize database
 def initialize_database():
     try:
-        if not os.path.exists(db.DATABASE):
-            print(f"Creating new database at {db.DATABASE}...")
+        if db.IS_POSTGRES:
+            print("Connecting to Supabase (PostgreSQL)...")
             db.init_db()
-            print("Database created successfully!")
+            print("Database initialized successfully!")
         else:
-            print(f"Database already exists at {db.DATABASE}.")
+            if not os.path.exists(db.SQLITE_PATH):
+                print(f"Creating new SQLite database at {db.SQLITE_PATH}...")
+                db.init_db()
+                print("Database created successfully!")
+            else:
+                print(f"SQLite database already exists at {db.SQLITE_PATH}.")
     except Exception as e:
         print(f"Error initializing database: {e}")
 

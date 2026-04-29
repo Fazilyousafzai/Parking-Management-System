@@ -1,152 +1,181 @@
-import sqlite3
 import os
+import sqlite3
+import psycopg2
+from psycopg2.extras import DictCursor
 from datetime import datetime
+from dotenv import load_dotenv
 
-# Use /tmp for SQLite on Vercel as the rest of the filesystem is read-only
+load_dotenv()
+
+DATABASE_URL = os.environ.get('DATABASE_URL')
+IS_POSTGRES = DATABASE_URL is not None
+
+# SQLite fallback path
 if os.environ.get('VERCEL'):
-    DATABASE = '/tmp/parking_management.db'
+    SQLITE_PATH = '/tmp/parking_management.db'
 else:
-    DATABASE = 'parking_management.db'
+    SQLITE_PATH = 'parking_management.db'
 
 def get_db_connection():
-    conn = sqlite3.connect(DATABASE)
-    conn.row_factory = sqlite3.Row
-    return conn
+    if IS_POSTGRES:
+        conn = psycopg2.connect(DATABASE_URL)
+        return conn
+    else:
+        conn = sqlite3.connect(SQLITE_PATH)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+def execute_query(query, params=(), fetchone=False, fetchall=False):
+    conn = get_db_connection()
+    try:
+        if IS_POSTGRES:
+            # Convert SQLite placeholder ? to Postgres %s
+            query = query.replace('?', '%s')
+            cur = conn.cursor(cursor_factory=DictCursor)
+            cur.execute(query, params)
+            if fetchone:
+                result = cur.fetchone()
+            elif fetchall:
+                result = cur.fetchall()
+            else:
+                result = None
+            conn.commit()
+            return result
+        else:
+            cur = conn.execute(query, params)
+            if fetchone:
+                result = cur.fetchone()
+            elif fetchall:
+                result = cur.fetchall()
+            else:
+                result = None
+            conn.commit()
+            return result
+    finally:
+        conn.close()
 
 def init_db():
+    schema_file = 'postgres_schema.sql' if IS_POSTGRES else 'schema.sql'
+    with open(schema_file, 'r') as f:
+        schema_sql = f.read()
+    
     conn = get_db_connection()
-    with open('schema.sql', 'r') as f:
-        conn.executescript(f.read())
-    conn.commit()
-    conn.close()
+    try:
+        if IS_POSTGRES:
+            cur = conn.cursor()
+            cur.execute(schema_sql)
+            conn.commit()
+        else:
+            conn.executescript(schema_sql)
+            conn.commit()
+    finally:
+        conn.close()
 
 def get_available_slots(vehicle_type=None):
-    conn = get_db_connection()
     if vehicle_type:
-        slots = conn.execute(
-            'SELECT * FROM parking_slots WHERE is_occupied = 0 AND vehicle_type = ?',
-            (vehicle_type,)
-        ).fetchall()
+        return execute_query(
+            'SELECT * FROM parking_slots WHERE is_occupied = FALSE AND vehicle_type = ?',
+            (vehicle_type,), fetchall=True
+        )
     else:
-        slots = conn.execute(
-            'SELECT * FROM parking_slots WHERE is_occupied = 0'
-        ).fetchall()
-    conn.close()
-    return slots
+        return execute_query(
+            'SELECT * FROM parking_slots WHERE is_occupied = FALSE',
+            fetchall=True
+        )
 
 def register_vehicle(license_plate, vehicle_type, owner_name, owner_phone):
-    conn = get_db_connection()
-    
     # Check if vehicle already parked or reserved
-    existing = conn.execute(
+    existing = execute_query(
         'SELECT * FROM vehicles WHERE license_plate = ? AND status IN ("Parked", "Reserved")',
-        (license_plate,)
-    ).fetchone()
+        (license_plate,), fetchone=True
+    )
     
     if existing:
-        conn.close()
         return {'success': False, 'message': 'Vehicle already parked or has an active reservation'}
     
     # Get available slot
-    slot = conn.execute(
-        'SELECT * FROM parking_slots WHERE is_occupied = 0 AND vehicle_type = ? LIMIT 1',
-        (vehicle_type,)
-    ).fetchone()
+    slot = execute_query(
+        'SELECT * FROM parking_slots WHERE is_occupied = FALSE AND vehicle_type = ? LIMIT 1',
+        (vehicle_type,), fetchone=True
+    )
     
     if not slot:
-        conn.close()
         return {'success': False, 'message': f'No available slots for {vehicle_type}'}
     
     # Register vehicle
-    conn.execute(
+    execute_query(
         'INSERT INTO vehicles (license_plate, vehicle_type, owner_name, owner_phone, slot_id, status) VALUES (?, ?, ?, ?, ?, "Parked")',
         (license_plate, vehicle_type, owner_name, owner_phone, slot['slot_id'])
     )
     
     # Mark slot as occupied
-    conn.execute(
-        'UPDATE parking_slots SET is_occupied = 1 WHERE slot_id = ?',
+    execute_query(
+        'UPDATE parking_slots SET is_occupied = TRUE WHERE slot_id = ?',
         (slot['slot_id'],)
     )
     
-    conn.commit()
-    conn.close()
     return {'success': True, 'message': f'Vehicle registered at slot {slot["slot_number"]}', 'slot': slot['slot_number']}
 
 def reserve_vehicle(license_plate, vehicle_type, owner_name, owner_phone, owner_cnic):
-    conn = get_db_connection()
-    
     # Check if vehicle already parked or reserved
-    existing = conn.execute(
+    existing = execute_query(
         'SELECT * FROM vehicles WHERE license_plate = ? AND status IN ("Parked", "Reserved")',
-        (license_plate,)
-    ).fetchone()
+        (license_plate,), fetchone=True
+    )
     
     if existing:
-        conn.close()
         return {'success': False, 'message': 'Vehicle already parked or has an active reservation'}
     
     # Get available slot
-    slot = conn.execute(
-        'SELECT * FROM parking_slots WHERE is_occupied = 0 AND vehicle_type = ? LIMIT 1',
-        (vehicle_type,)
-    ).fetchone()
+    slot = execute_query(
+        'SELECT * FROM parking_slots WHERE is_occupied = FALSE AND vehicle_type = ? LIMIT 1',
+        (vehicle_type,), fetchone=True
+    )
     
     if not slot:
-        conn.close()
         return {'success': False, 'message': f'No available slots for {vehicle_type}'}
     
-    # Reserve vehicle — billing starts from reservation time (entry_time = NOW)
-    conn.execute(
+    # Reserve vehicle
+    execute_query(
         'INSERT INTO vehicles (license_plate, vehicle_type, owner_name, owner_phone, owner_cnic, slot_id, status) VALUES (?, ?, ?, ?, ?, ?, "Reserved")',
         (license_plate, vehicle_type, owner_name, owner_phone, owner_cnic, slot['slot_id'])
     )
     
-    # Mark slot as occupied so nobody else can take it
-    conn.execute(
-        'UPDATE parking_slots SET is_occupied = 1 WHERE slot_id = ?',
+    # Mark slot as occupied
+    execute_query(
+        'UPDATE parking_slots SET is_occupied = TRUE WHERE slot_id = ?',
         (slot['slot_id'],)
     )
     
-    conn.commit()
-    conn.close()
-    return {'success': True, 'message': f'Slot {slot["slot_number"]} reserved! Charges of Rs. 300/hr apply from now.', 'slot': slot['slot_number']}
+    return {'success': True, 'message': f'Slot {slot["slot_number"]} reserved! Charges apply from now.', 'slot': slot['slot_number']}
 
 def exit_vehicle(license_plate):
-    conn = get_db_connection()
-    
-    # Get vehicle details — works for both Parked and Reserved
-    vehicle = conn.execute(
+    vehicle = execute_query(
         'SELECT * FROM vehicles WHERE license_plate = ? AND status IN ("Parked", "Reserved")',
-        (license_plate,)
-    ).fetchone()
+        (license_plate,), fetchone=True
+    )
     
     if not vehicle:
-        conn.close()
         return {'success': False, 'message': 'Vehicle not found or already exited'}
     
-    # Calculate parking duration and fee (Rs. 300 per hour)
-    entry_time = datetime.strptime(vehicle['entry_time'], '%Y-%m-%d %H:%M:%S')
-    exit_time = datetime.now()
-    duration = (exit_time - entry_time).total_seconds() / 3600  # hours
+    # Handle datetime conversion if it's a string (SQLite) or object (Postgres)
+    entry_time = vehicle['entry_time']
+    if isinstance(entry_time, str):
+        entry_time = datetime.strptime(entry_time, '%Y-%m-%d %H:%M:%S')
     
-    # Fee calculation: Rs. 300 per hour
+    exit_time = datetime.now()
+    duration = (exit_time - entry_time).total_seconds() / 3600
     fee = round(duration * 300, 2)
     
-    # Update vehicle record
-    conn.execute(
+    execute_query(
         'UPDATE vehicles SET exit_time = ?, parking_fee = ?, status = "Exited" WHERE vehicle_id = ?',
         (exit_time, fee, vehicle['vehicle_id'])
     )
     
-    # Free up the slot
-    conn.execute(
-        'UPDATE parking_slots SET is_occupied = 0 WHERE slot_id = ?',
+    execute_query(
+        'UPDATE parking_slots SET is_occupied = FALSE WHERE slot_id = ?',
         (vehicle['slot_id'],)
     )
-    
-    conn.commit()
-    conn.close()
     
     return {
         'success': True,
@@ -157,36 +186,30 @@ def exit_vehicle(license_plate):
     }
 
 def get_all_vehicles():
-    conn = get_db_connection()
-    vehicles = conn.execute(
+    return execute_query(
         '''SELECT v.*, p.slot_number 
            FROM vehicles v 
            LEFT JOIN parking_slots p ON v.slot_id = p.slot_id 
-           ORDER BY v.entry_time DESC'''
-    ).fetchall()
-    conn.close()
-    return vehicles
+           ORDER BY v.entry_time DESC''',
+        fetchall=True
+    )
 
 def get_parked_vehicles():
-    conn = get_db_connection()
-    vehicles = conn.execute(
+    return execute_query(
         '''SELECT v.*, p.slot_number 
            FROM vehicles v 
            LEFT JOIN parking_slots p ON v.slot_id = p.slot_id 
            WHERE v.status IN ("Parked", "Reserved")
-           ORDER BY v.entry_time DESC'''
-    ).fetchall()
-    conn.close()
-    return vehicles
+           ORDER BY v.entry_time DESC''',
+        fetchall=True
+    )
 
 def get_reserved_vehicles():
-    conn = get_db_connection()
-    vehicles = conn.execute(
+    return execute_query(
         '''SELECT v.*, p.slot_number 
            FROM vehicles v 
            LEFT JOIN parking_slots p ON v.slot_id = p.slot_id 
            WHERE v.status = "Reserved"
-           ORDER BY v.entry_time DESC'''
-    ).fetchall()
-    conn.close()
-    return vehicles
+           ORDER BY v.entry_time DESC''',
+        fetchall=True
+    )
