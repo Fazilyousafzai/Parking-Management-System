@@ -1,7 +1,12 @@
 import sqlite3
+import os
 from datetime import datetime
 
-DATABASE = 'parking_management.db'
+# Use /tmp for SQLite on Vercel as the rest of the filesystem is read-only
+if os.environ.get('VERCEL'):
+    DATABASE = '/tmp/parking_management.db'
+else:
+    DATABASE = 'parking_management.db'
 
 def get_db_connection():
     conn = sqlite3.connect(DATABASE)

@@ -8,12 +8,12 @@ app.secret_key = 'your_secret_key_here'
 # Initialize database
 def initialize_database():
     try:
-        if not os.path.exists('parking_management.db'):
-            print("Creating new database...")
+        if not os.path.exists(db.DATABASE):
+            print(f"Creating new database at {db.DATABASE}...")
             db.init_db()
             print("Database created successfully!")
         else:
-            print("Database already exists.")
+            print(f"Database already exists at {db.DATABASE}.")
     except Exception as e:
         print(f"Error initializing database: {e}")
 
