@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Reserve Slot — Parking Management{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h1>Reserve a Slot</h1>
+    <p class="form-subtitle">Hold a slot exclusively for your vehicle ahead of arrival.</p>
+
+    <div class="info-banner">
+        <span class="info-icon">ℹ️</span>
+        <span>Billing starts <strong>immediately</strong> from the moment of reservation at <strong>Rs. 300 per hour</strong>. Your slot is held exclusively for you.</span>
+    </div>
+
+    <div class="available-info">
+        <h3>Available Slots by Type</h3>
+        <div class="slots-summary">
+            {% for vtype, count in available_slots.items() %}
+                <span class="slot-badge {{ 'empty' if count == 0 else '' }}">
+                    {{ vtype }}: {{ count }}
+                </span>
+            {% endfor %}
+        </div>
+    </div>
+
+    <form method="POST" class="parking-form" id="form-reserve-slot">
+        <div class="form-group">
+            <label for="license_plate">License Plate Number</label>
+            <input type="text" id="license_plate" name="license_plate"
+                   placeholder="e.g., ABC-1234" required autocomplete="off">
+        </div>
+
+        <div class="form-group">
+            <label for="vehicle_type">Vehicle Type</label>
+            <select id="vehicle_type" name="vehicle_type" required>
+                <option value="">Select type</option>
+                {% for vtype in vehicle_types %}
+                    <option value="{{ vtype }}" {{ 'disabled' if available_slots[vtype] == 0 else '' }}>
+                        {{ vtype }} ({{ available_slots[vtype] }} available)
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="owner_name">Owner Name</label>
+            <input type="text" id="owner_name" name="owner_name"
+                   placeholder="Enter owner name" required>
+        </div>
+
+        <div class="form-group">
+            <label for="owner_phone">Phone Number</label>
+            <input type="tel" id="owner_phone" name="owner_phone"
+                   placeholder="e.g., +92-300-1234567" required>
+        </div>
+
+        <div class="form-group">
+            <label for="owner_cnic">CNIC Number</label>
+            <input type="text" id="owner_cnic" name="owner_cnic"
+                   placeholder="e.g., 1234567890123456"
+                   maxlength="16"
+                   pattern="\d{16}"
+                   title="CNIC must be exactly 16 digits"
+                   inputmode="numeric"
+                   autocomplete="off"
+                   required>
+            <span class="field-hint">Enter 16-digit CNIC without dashes or spaces</span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-reserve" id="btn-submit-reserve">Confirm Reservation</button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary" id="btn-cancel-reserve">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

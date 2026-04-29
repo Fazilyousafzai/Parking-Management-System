@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Available Slots — Parking Management{% endblock %}
+
+{% block content %}
+<div class="slots-container">
+    <h1>Available Parking Slots</h1>
+
+    {% for vtype, slots in slots_by_type.items() %}
+        <div class="slot-section">
+            <h2>{{ vtype }} Parking</h2>
+
+            {% if slots %}
+                <div class="slots-grid" id="slots-grid-{{ vtype.lower() }}">
+                    {% for slot in slots %}
+                        <div class="slot-card available">
+                            <div class="slot-number">{{ slot['slot_number'] }}</div>
+                            <div class="slot-type">{{ slot['vehicle_type'] }}</div>
+                            <div class="slot-status">Available</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="empty-state">No available {{ vtype }} slots at this time.</p>
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Parking Management{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <h1>Dashboard</h1>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">🅿️</div>
+            <div class="stat-info">
+                <h3>Total Slots</h3>
+                <p class="stat-number">{{ total_slots }}</p>
+            </div>
+        </div>
+
+        <div class="stat-card occupied">
+            <div class="stat-icon">🚗</div>
+            <div class="stat-info">
+                <h3>Occupied</h3>
+                <p class="stat-number">{{ parked_count }}</p>
+            </div>
+        </div>
+
+        <div class="stat-card reserved">
+            <div class="stat-icon">🔖</div>
+            <div class="stat-info">
+                <h3>Reserved</h3>
+                <p class="stat-number">{{ reserved_count }}</p>
+            </div>
+        </div>
+
+        <div class="stat-card available">
+            <div class="stat-icon">✅</div>
+            <div class="stat-info">
+                <h3>Available</h3>
+                <p class="stat-number">{{ available_count }}</p>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">📊</div>
+            <div class="stat-info">
+                <h3>Occupancy Rate</h3>
+                <p class="stat-number">{{ "%.1f"|format(((parked_count + reserved_count) / total_slots * 100) if total_slots > 0 else 0) }}%</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="quick-actions">
+        <h2>Quick Actions</h2>
+        <div class="action-buttons">
+            <a href="{{ url_for('register_vehicle') }}" class="btn btn-primary" id="btn-register">Register Vehicle</a>
+            <a href="{{ url_for('reserve_vehicle') }}" class="btn btn-reserve" id="btn-reserve">Reserve a Slot</a>
+            <a href="{{ url_for('exit_vehicle') }}" class="btn btn-secondary" id="btn-exit">Process Exit</a>
+            <a href="{{ url_for('view_records') }}" class="btn btn-info" id="btn-records">View Records</a>
+            <a href="{{ url_for('available_slots') }}" class="btn btn-success" id="btn-slots">Check Slots</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

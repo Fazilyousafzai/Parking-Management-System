@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Exit Vehicle — Parking Management{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h1>Process Vehicle Exit</h1>
+    <p class="form-subtitle">Calculate the parking fee and release the slot.</p>
+
+    <form method="POST" class="parking-form" id="form-exit-vehicle">
+        <div class="form-group">
+            <label for="license_plate">License Plate Number</label>
+            <input type="text" id="license_plate" name="license_plate"
+                   list="parked-vehicles" placeholder="Enter or select license plate" required autocomplete="off">
+            <datalist id="parked-vehicles">
+                {% for vehicle in vehicles %}
+                    <option value="{{ vehicle['license_plate'] }}">
+                        {{ vehicle['license_plate'] }} — {{ vehicle['owner_name'] }} (Slot: {{ vehicle['slot_number'] }})
+                    </option>
+                {% endfor %}
+            </datalist>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-danger" id="btn-submit-exit">Process Exit</button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary" id="btn-cancel-exit">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<div class="currently-parked">
+    <h2>Currently Active Vehicles</h2>
+
+    {% if vehicles %}
+        <div class="table-responsive">
+            <table class="data-table" id="table-active-vehicles">
+                <thead>
+                    <tr>
+                        <th>License Plate</th>
+                        <th>Type</th>
+                        <th>Owner</th>
+                        <th>Phone</th>
+                        <th>Slot</th>
+                        <th>Status</th>
+                        <th>Entry Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for vehicle in vehicles %}
+                        <tr>
+                            <td><strong>{{ vehicle['license_plate'] }}</strong></td>
+                            <td>{{ vehicle['vehicle_type'] }}</td>
+                            <td>{{ vehicle['owner_name'] }}</td>
+                            <td>{{ vehicle['owner_phone'] }}</td>
+                            <td><span class="badge">{{ vehicle['slot_number'] }}</span></td>
+                            <td>
+                                <span class="status-badge status-{{ vehicle['status'].lower() }}">
+                                    {{ vehicle['status'] }}
+                                </span>
+                            </td>
+                            <td>{{ vehicle['entry_time'] }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state">No vehicles currently active.</p>
+    {% endif %}
+</div>
+{% endblock %}

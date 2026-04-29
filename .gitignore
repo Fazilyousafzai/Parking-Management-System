@@ -1,0 +1,7 @@
+__pycache__/
+*.db
+.expo/
+*.log
+node_modules/
+.env
+.env.local

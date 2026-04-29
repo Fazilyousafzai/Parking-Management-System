@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Parking Records — Parking Management{% endblock %}
+
+{% block content %}
+<div class="records-container">
+    <h1>Parking Records</h1>
+
+    {% if vehicles %}
+        <div class="table-responsive">
+            <table class="data-table" id="table-parking-records">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>License Plate</th>
+                        <th>Type</th>
+                        <th>Owner</th>
+                        <th>Phone</th>
+                        <th>Slot</th>
+                        <th>Entry Time</th>
+                        <th>Exit Time</th>
+                        <th>Fee</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for vehicle in vehicles %}
+                        <tr>
+                            <td>{{ vehicle['vehicle_id'] }}</td>
+                            <td><strong>{{ vehicle['license_plate'] }}</strong></td>
+                            <td>{{ vehicle['vehicle_type'] }}</td>
+                            <td>{{ vehicle['owner_name'] }}</td>
+                            <td>{{ vehicle['owner_phone'] }}</td>
+                            <td><span class="badge">{{ vehicle['slot_number'] or 'N/A' }}</span></td>
+                            <td>{{ vehicle['entry_time'] }}</td>
+                            <td>{{ vehicle['exit_time'] or '—' }}</td>
+                            <td>
+                                {% if vehicle['parking_fee'] %}
+                                    Rs. {{ "%.2f"|format(vehicle['parking_fee']) }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="status-badge status-{{ vehicle['status'].lower() }}">
+                                    {{ vehicle['status'] }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state">No parking records found.</p>
+    {% endif %}
+</div>
+{% endblock %}

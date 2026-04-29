@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Parking Management System — Manage parking slots, reservations, and vehicle records efficiently.">
+    <title>{% block title %}Parking Management System{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">Parking Management</div>
+            <button class="hamburger" id="hamburger" aria-label="Toggle menu" aria-expanded="false">
+                <span></span><span></span><span></span>
+            </button>
+            <ul class="nav-menu" id="nav-menu">
+                <li><a href="{{ url_for('index') }}" id="nav-dashboard">Dashboard</a></li>
+                <li><a href="{{ url_for('register_vehicle') }}" id="nav-register">Register Vehicle</a></li>
+                <li><a href="{{ url_for('reserve_vehicle') }}" id="nav-reserve">Reserve Slot</a></li>
+                <li><a href="{{ url_for('exit_vehicle') }}" id="nav-exit">Exit Vehicle</a></li>
+                <li><a href="{{ url_for('view_records') }}" id="nav-records">Records</a></li>
+                <li><a href="{{ url_for('available_slots') }}" id="nav-slots">Slots</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}" role="alert">
+                        <span>{{ message }}</span>
+                        <span class="close-alert" role="button" aria-label="Dismiss">&times;</span>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <script>
+        // Close alert
+        document.querySelectorAll('.close-alert').forEach(btn => {
+            btn.addEventListener('click', function() {
+                this.closest('.alert').style.display = 'none';
+            });
+        });
+
+        // Hamburger toggle
+        const hamburger = document.getElementById('hamburger');
+        const navMenu   = document.getElementById('nav-menu');
+        hamburger.addEventListener('click', function() {
+            const isOpen = navMenu.classList.toggle('open');
+            hamburger.classList.toggle('open', isOpen);
+            hamburger.setAttribute('aria-expanded', isOpen);
+        });
+
+        // Close on link click (mobile)
+        navMenu.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                navMenu.classList.remove('open');
+                hamburger.classList.remove('open');
+                hamburger.setAttribute('aria-expanded', false);
+            });
+        });
+
+        // Mark active nav link
+        (function() {
+            const path = window.location.pathname;
+            document.querySelectorAll('.nav-menu a').forEach(a => {
+                if (a.getAttribute('href') === path) a.classList.add('active');
+            });
+        })();
+    </script>
+</body>
+</html>
